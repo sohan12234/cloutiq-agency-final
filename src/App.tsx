@@ -5,6 +5,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import emailjs from '@emailjs/browser';
+import toast, { Toaster } from 'react-hot-toast';
 import { 
   ArrowUpRight, 
   Instagram, 
@@ -314,34 +316,38 @@ export default function App() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const onSubmit = async (data: EnquiryFormData) => {
+    if (isSubmitting) return;
+    
     setIsSubmitting(true);
     setFormStatus({ type: null, msg: '' });
     
     try {
-      const response = await fetch('/api/enquiry', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
-      });
+      await emailjs.send(
+        import.meta.env.VITE_EMAILJS_SERVICE_ID || '',
+        import.meta.env.VITE_EMAILJS_TEMPLATE_ID || '',
+        {
+          name: data.name,
+          brandName: data.brandName,
+          phone: data.phone,
+        },
+        import.meta.env.VITE_EMAILJS_PUBLIC_KEY || ''
+      );
       
-      const result = await response.json();
+      setFormStatus({ type: 'success', msg: 'Message sent successfully. We will be in touch.' });
+      toast.success('Your enquiry has been sent successfully!');
       
-      if (response.ok) {
-        setFormStatus({ type: 'success', msg: result.message });
-        
-        // Construct WhatsApp message
-        const message = `*New Agency Enquiry*%0A%0A*Name:* ${encodeURIComponent(data.name)}%0A*Brand:* ${encodeURIComponent(data.brandName)}%0A*Phone:* ${encodeURIComponent(data.phone)}`;
-        const whatsappUrl = `https://wa.me/918017801739?text=${message}`;
-        
-        // Open WhatsApp in a new tab
-        window.open(whatsappUrl, '_blank');
-        
-        reset();
-      } else {
-        setFormStatus({ type: 'error', msg: result.error || 'Something went wrong' });
-      }
+      // Construct WhatsApp message
+      const message = `*New Agency Enquiry*%0A%0A*Name:* ${encodeURIComponent(data.name)}%0A*Brand:* ${encodeURIComponent(data.brandName)}%0A*Phone:* ${encodeURIComponent(data.phone)}`;
+      const whatsappUrl = `https://wa.me/918017801739?text=${message}`;
+      
+      // Open WhatsApp in a new tab
+      window.open(whatsappUrl, '_blank');
+      
+      reset();
     } catch (error) {
-      setFormStatus({ type: 'error', msg: 'Failed to connect to server' });
+      console.error('EmailJS Error:', error);
+      setFormStatus({ type: 'error', msg: 'Failed to connect to server. Please try again.' });
+      toast.error('Failed to send enquiry. Please try again later.');
     } finally {
       setIsSubmitting(false);
     }
@@ -355,6 +361,7 @@ export default function App() {
 
   return (
     <div id="home" className="min-h-screen relative overflow-hidden bg-bg-dark font-sans selection:bg-brand-primary selection:text-white">
+      <Toaster position="top-center" toastOptions={{ style: { background: '#111', color: '#fff', border: '1px solid rgba(255,255,255,0.1)' } }} />
       <ThreeBackground />
       <CursorFollower />
       <Crosshairs />
